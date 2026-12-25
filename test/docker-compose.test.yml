@@ -8,6 +8,7 @@ services:
     hostname: bootloader
     command: /usr/bin/dumb-init /bin/sh -c "(
       echo y | ssh-keygen -C testing -f /opt/id_rsa -N '';
+      chown 99:100 /opt/id_rsa || exit 1;
       cp /opt/id_rsa.pub /opt/authorized_keys;
       chmod 600 /opt/authorized_keys;
       sleep 300;
@@ -85,6 +86,7 @@ services:
     entrypoint: /bin/sh -c "(
       while [ ! -f /opt/remote.txt ]; do echo 'waiting for remote...'; sleep 2; done;
       while [ ! -f /opt/target.txt ]; do echo 'waiting for target...'; sleep 2; done;
+      while [ ! -r /opt/id_rsa ]; do echo 'waiting for readable SSH key...'; sleep 2; done;
       /entrypoint.sh
       )"
     networks:
@@ -120,6 +122,7 @@ services:
     entrypoint: /bin/sh -c "(
       while [ ! -f /opt/remote.txt ]; do echo 'waiting for remote...'; sleep 2; done;
       while [ ! -f /opt/target.txt ]; do echo 'waiting for target...'; sleep 2; done;
+      while [ ! -r /opt/id_rsa ]; do echo 'waiting for readable SSH key...'; sleep 2; done;
       /entrypoint.sh
       )"
     networks:
@@ -151,6 +154,7 @@ services:
       - SSH_STRICT_HOST_IP_CHECK="false"
     entrypoint: /bin/sh -c "(
       while [ ! -f /opt/remote.txt ]; do echo 'waiting for remote...'; sleep 2; done;
+      while [ ! -r /opt/id_rsa ]; do echo 'waiting for readable SSH key...'; sleep 2; done;
       /entrypoint.sh
       )"
     networks:

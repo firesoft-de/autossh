@@ -23,7 +23,7 @@ RUN \
   apk --no-cache add \
   autossh \
   dumb-init && \
-  chmod g+w /etc/passwd
+  adduser -S -D -u 99 -G users autossh
 
 ENV \
   AUTOSSH_PIDFILE=/tmp/autossh.pid \
@@ -43,5 +43,7 @@ ENV \
 
 COPY rootfs/entrypoint.sh /entrypoint.sh
 COPY rootfs/version.sh /version.sh
+
+USER autossh:users
 
 ENTRYPOINT [ "/entrypoint.sh" ]

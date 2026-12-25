@@ -302,7 +302,7 @@ Mount the key you generated within the **Setup** step, or set
 `SSH_KEY_FILE`.
 
 ```sh
--v /path/to/id_rsa:/id_rsa
+-v /path/to/id_rsa:/id_rsa:ro
 ```
 
 #### /known_hosts
@@ -311,7 +311,7 @@ Mount the `known_hosts` file if you want to enable `StrictHostKeyChecking`,
 or set `SSH_KNOWN_HOSTS_FILE`.
 
 ```sh
--v /path/to/known_hosts:/known_hosts
+-v /path/to/known_hosts:/known_hosts:ro
 ```
 
 ## Samples

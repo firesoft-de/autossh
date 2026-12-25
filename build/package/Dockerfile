@@ -1,15 +1,16 @@
 FROM alpine:3.25
 
-ARG APPLICATION="myapp"
+ARG APPLICATION="autossh"
 ARG BUILD_RFC3339="1970-01-01T00:00:00Z"
 ARG REVISION="local"
 ARG DESCRIPTION="no description"
-ARG PACKAGE="user/repo"
-ARG VERSION="dirty"
+ARG PACKAGE="firesoft-de/autossh"
+ARG VERSION="2026-12-25"
+ARG AUTHOS="firesoft-de <34716031+firesoft-de@users.noreply.github.com>"
 
 LABEL org.opencontainers.image.ref.name="${PACKAGE}" \
   org.opencontainers.image.created=$BUILD_RFC3339 \
-  org.opencontainers.image.authors="Justin J. Novack <jnovack@gmail.com>" \
+  org.opencontainers.image.authors="${AUTHOS}" \
   org.opencontainers.image.documentation="https://github.com/${PACKAGE}/README.md" \
   org.opencontainers.image.description="${DESCRIPTION}" \
   org.opencontainers.image.licenses="MIT" \

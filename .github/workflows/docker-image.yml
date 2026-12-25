@@ -1,35 +1,48 @@
 name: Build Docker Image
-# v1.0.4
 
 on:
   push:
     tags:
-      - "v*.*.*" # e.g. PASS on v1.2.3
+      - "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
   workflow_dispatch:
+    inputs:
+      image_date:
+        description: "Optional GHCR date tag (YYYY-MM-DD, e.g. 2026-12-25)"
+        type: string
+        required: false
 
 jobs:
   validate_tag:
     name: Validate release tag
     runs-on: ubuntu-latest
     outputs:
-      is_valid: ${{ steps.check.outputs.is_valid }}
+      image_date: ${{ steps.check.outputs.image_date }}
     steps:
       - id: check
-        name: Validate full semver tag
+        name: Validate release tags
+        env:
+          IMAGE_DATE: ${{ inputs.image_date }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            echo "is_valid=true" >> "${GITHUB_OUTPUT}"
-              elif [[ "${GITHUB_REF_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-((alpha|beta|pre|rc)([.-][0-9A-Za-z]+)*))?$ ]]; then
-            echo "is_valid=true" >> "${GITHUB_OUTPUT}"
-          else
-            echo "is_valid=false" >> "${GITHUB_OUTPUT}"
-            echo "Tag ${GITHUB_REF_NAME} is not a full semver tag like v1.3.0"
+          if [[ -n "${IMAGE_DATE}" && "${GITHUB_REF}" != "refs/heads/${DEFAULT_BRANCH}" ]]; then
+            echo "::error::Set image_date only when running on the default branch."
+            exit 1
           fi
+          image_date="${IMAGE_DATE}"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            image_date="${GITHUB_REF_NAME}"
+          fi
+          if [[ -n "${image_date}" ]] &&
+             { [[ ! "${image_date}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+               ! date -u -d "${image_date}" +%F >/dev/null 2>&1; }; then
+            echo "::error::Use a valid calendar date in YYYY-MM-DD format."
+            exit 1
+          fi
+          echo "image_date=${image_date}" >> "${GITHUB_OUTPUT}"
 
   push_to_registry:
     needs: validate_tag
-    if: needs.validate_tag.outputs.is_valid == 'true'
-    name: Push Docker image to Docker Hub
+    name: Push Docker image to GitHub Container Registry
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -37,38 +50,41 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - name: Set release date
+      - name: Set build timestamp and image version
+        env:
+          IMAGE_DATE: ${{ needs.validate_tag.outputs.image_date }}
         run: |
-          echo "RELEASE_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")" >> ${GITHUB_ENV}
+          build_timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "RELEASE_DATE=${build_timestamp}" >> "${GITHUB_ENV}"
+          echo "IMAGE_VERSION=${IMAGE_DATE:-${build_timestamp%%T*}}" >> "${GITHUB_ENV}"
 
       - name: Check out the repo
         uses: actions/checkout@v6
 
-      - name: Log in to Docker Hub
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_API_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v6
         with:
-          flavor: |
-            latest=false
-          images: ${{ vars.DOCKER_ORGANIZATION }}/${{ vars.DOCKER_REPOSITORY }}
+          images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ needs.validate_tag.outputs.image_date }},enable=${{ needs.validate_tag.outputs.image_date != '' }}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
             type=ref,event=branch,enable={{is_not_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+          labels: |
+            org.opencontainers.image.version=${{ env.IMAGE_VERSION }}
 
       # Needed for multi-platform builds
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build and push Docker image
+      - name: Build and push Docker image to GHCR
         id: push
         uses: docker/build-push-action@v6
         with:
@@ -84,6 +100,6 @@ jobs:
             DESCRIPTION="${{ github.event.repository.description }}"
             "PACKAGE=${{ github.repository }}"
             "REVISION=${{ github.sha }}"
-            "VERSION=${{ github.ref_name }}"
+            "VERSION=${{ env.IMAGE_VERSION }}"
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

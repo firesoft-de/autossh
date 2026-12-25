@@ -17,6 +17,16 @@ build, easy to use, and I hope you learn something. I tried to follow standards
 and established conventions where I could to make it easier to understand and
 copy and paste lines from this project to others to grow your knowledge!
 
+## Publishing to GitHub Container Registry
+
+Push a Git tag in `YYYY-MM-DD` format, such as `2026-12-25`, to publish both
+`ghcr.io/firesoft-de/autossh:2026-12-25` and `ghcr.io/firesoft-de/autossh:latest`.
+SemVer Git tags no longer trigger the image build.
+
+You can also run **Build Docker Image** on the default branch to update
+`latest`. Set the optional `image_date` field to publish a second, dated image
+tag without creating a Git tag.
+
 ## Description
 
 ``autossh`` is a program to start a copy of ssh and monitor it, restarting it
